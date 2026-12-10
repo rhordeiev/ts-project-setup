@@ -11,11 +11,14 @@
         "./eslint": "./eslint/index.mjs",
         "./prettier": "./prettier/index.mjs",
         "./tsconfig/base.json": "./tsconfig/base.json",
-        "./tsconfig/react.json": "./tsconfig/react.json"
+        "./tsconfig/react.json": "./tsconfig/react.json",
+        "./php/pint.json": "./php/pint.json",
+        "./php/phpstan.neon": "./php/phpstan.neon"
     },
     "files": [
         "bin",
         "eslint",
+        "php",
         "prettier",
         "tsconfig",
         "README.md"

@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function parseArgs(argv) {
     let dir = process.cwd();
     let reactFlag = null;
     let reactCompiler = true;
+    let phpFlag = null;
     let existingFlag = null;
     let force = false;
 
@@ -34,6 +38,16 @@ function parseArgs(argv) {
             continue;
         }
 
+        if (arg === '--php') {
+            phpFlag = true;
+            continue;
+        }
+
+        if (arg === '--no-php') {
+            phpFlag = false;
+            continue;
+        }
+
         if (arg === '--existing') {
             existingFlag = true;
             continue;
@@ -44,7 +58,7 @@ function parseArgs(argv) {
         }
     }
 
-    return { dir, reactFlag, reactCompiler, existingFlag, force };
+    return { dir, reactFlag, reactCompiler, phpFlag, existingFlag, force };
 }
 
 function readJsonIfExists(filePath) {
@@ -152,12 +166,100 @@ function updatePackageScripts(dir) {
     return true;
 }
 
+function hasComposerDependency(composer, name) {
+    if (!composer) {
+        return false;
+    }
+
+    return Boolean(composer.require?.[name] || composer['require-dev']?.[name]);
+}
+
+function buildPhpstanConfig({ isLaravel, hasStrictRules, hasBaseline }) {
+    const includes = [];
+
+    if (isLaravel) {
+        includes.push('    - vendor/larastan/larastan/extension.neon');
+    }
+
+    if (hasStrictRules) {
+        includes.push('    - vendor/phpstan/phpstan-strict-rules/rules.neon');
+    }
+
+    if (hasBaseline) {
+        includes.push('    - phpstan-baseline.neon');
+    }
+
+    const lines = [];
+
+    if (includes.length > 0) {
+        lines.push('includes:', ...includes, '');
+    }
+
+    lines.push(
+        'parameters:',
+        '    level: 9',
+        '    reportUnmatchedIgnoredErrors: true',
+        '    paths:',
+        `        - ${isLaravel ? 'app' : 'src'}`,
+        '',
+    );
+
+    return lines.join('\n');
+}
+
+function initPhp({ dir, composer, existing, force }) {
+    const isLaravel =
+        hasComposerDependency(composer, 'laravel/framework') ||
+        hasComposerDependency(composer, 'larastan/larastan');
+    const hasStrictRules = hasComposerDependency(composer, 'phpstan/phpstan-strict-rules');
+    const pintContent = readFileSync(join(PACKAGE_ROOT, 'php/pint.json'), 'utf8');
+    const pint = writeFileIfNeeded({
+        filePath: join(dir, 'pint.json'),
+        content: pintContent,
+        force,
+    });
+    const phpstanPath = join(dir, 'phpstan.neon');
+    const phpstan = writeFileIfNeeded({
+        filePath: phpstanPath,
+        content: buildPhpstanConfig({ isLaravel, hasStrictRules, hasBaseline: false }),
+        force,
+    });
+    let phpstanBaselined = false;
+    const phpstanBin = join(dir, 'vendor/bin/phpstan');
+
+    if (existing && phpstan === 'written' && existsSync(phpstanBin)) {
+        const generate = spawnSync(
+            phpstanBin,
+            ['analyse', '--generate-baseline', '--no-progress'],
+            { cwd: dir, encoding: 'utf8' },
+        );
+
+        if (generate.status === 0 && existsSync(join(dir, 'phpstan-baseline.neon'))) {
+            writeFileSync(
+                phpstanPath,
+                buildPhpstanConfig({ isLaravel, hasStrictRules, hasBaseline: true }),
+            );
+            phpstanBaselined = true;
+        }
+    }
+
+    return {
+        pint,
+        phpstan,
+        phpstanBaselined,
+        needsPhpstanStrictRules: !hasStrictRules,
+    };
+}
+
 export function initProject(options) {
-    const { dir, reactFlag, reactCompiler, existingFlag, force } = options;
+    const { dir, reactFlag, reactCompiler, phpFlag, existingFlag, force } = options;
     const pkg = readJsonIfExists(join(dir, 'package.json'));
+    const composer = readJsonIfExists(join(dir, 'composer.json'));
     const react = reactFlag ?? hasDependency(pkg, 'react');
+    const php = phpFlag ?? Boolean(composer);
     const hasExistingCode =
         existsSync(join(dir, 'src')) ||
+        existsSync(join(dir, 'app')) ||
         existsSync(join(dir, 'resources/js')) ||
         existsSync(join(dir, 'eslint.config.mjs')) ||
         existsSync(join(dir, 'eslint.config.js'));
@@ -178,6 +280,7 @@ export function initProject(options) {
         suppressed: false,
         needsReactCompiler:
             react && reactCompiler && !hasDependency(pkg, 'babel-plugin-react-compiler'),
+        ...(php ? { php: initPhp({ dir, composer, existing, force }) } : {}),
     };
     const eslintBin = join(dir, 'node_modules/.bin/eslint');
 
@@ -211,6 +314,12 @@ function main() {
     if (results.needsReactCompiler) {
         console.log(
             'Install React Compiler: bun add -D babel-plugin-react-compiler (then enable it in Vite/Babel).',
+        );
+    }
+
+    if (results.php?.needsPhpstanStrictRules) {
+        console.log(
+            'Install strict PHPStan rules: composer require --dev phpstan/phpstan-strict-rules',
         );
     }
 }
