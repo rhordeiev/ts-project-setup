@@ -218,5 +218,6 @@ describe('project-config init', () => {
         expect(phpstan).toContain('vendor/larastan/larastan/extension.neon');
         expect(phpstan).toContain('vendor/phpstan/phpstan-strict-rules/rules.neon');
         expect(phpstan).toContain('level: 9');
+        expect(phpstan).toContain('dynamicCallOnStaticMethod: false');
     });
 });

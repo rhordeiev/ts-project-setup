@@ -195,14 +195,13 @@ function buildPhpstanConfig({ isLaravel, hasStrictRules, hasBaseline }) {
         lines.push('includes:', ...includes, '');
     }
 
-    lines.push(
-        'parameters:',
-        '    level: 9',
-        '    reportUnmatchedIgnoredErrors: true',
-        '    paths:',
-        `        - ${isLaravel ? 'app' : 'src'}`,
-        '',
-    );
+    lines.push('parameters:', '    level: 9', '    reportUnmatchedIgnoredErrors: true');
+
+    if (isLaravel && hasStrictRules) {
+        lines.push('    strictRules:', '        dynamicCallOnStaticMethod: false');
+    }
+
+    lines.push('    paths:', `        - ${isLaravel ? 'app' : 'src'}`, '');
 
     return lines.join('\n');
 }
