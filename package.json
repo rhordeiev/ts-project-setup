@@ -1,24 +1,21 @@
 {
-    "name": "project-config",
+    "name": "ts-project-setup",
     "version": "1.0.0",
-    "description": "Shared TypeScript, ESLint, Prettier, and React Compiler configuration for projects.",
+    "description": "Shared TypeScript, ESLint, Prettier, and React Compiler setup for projects.",
     "type": "module",
     "bin": {
-        "project-config": "./bin/init.mjs"
+        "ts-project-setup": "./bin/init.mjs"
     },
     "exports": {
         ".": "./eslint/index.mjs",
         "./eslint": "./eslint/index.mjs",
         "./prettier": "./prettier/index.mjs",
         "./tsconfig/base.json": "./tsconfig/base.json",
-        "./tsconfig/react.json": "./tsconfig/react.json",
-        "./php/pint.json": "./php/pint.json",
-        "./php/phpstan.neon": "./php/phpstan.neon"
+        "./tsconfig/react.json": "./tsconfig/react.json"
     },
     "files": [
         "bin",
         "eslint",
-        "php",
         "prettier",
         "tsconfig",
         "README.md"

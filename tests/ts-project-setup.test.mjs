@@ -11,7 +11,7 @@ import { createConfig } from '../eslint/index.mjs';
 const tempDirs = [];
 
 function makeTempDir() {
-    const dir = mkdtempSync(join(tmpdir(), 'project-config-test-'));
+    const dir = mkdtempSync(join(tmpdir(), 'ts-project-setup-test-'));
 
     tempDirs.push(dir);
 
@@ -24,7 +24,7 @@ afterEach(() => {
     }
 });
 
-describe('project-config eslint preset', () => {
+describe('ts-project-setup eslint preset', () => {
     it('flags unsafe casts, non-exhaustive switches, and manual React memoization', async () => {
         const dir = makeTempDir();
 
@@ -136,7 +136,7 @@ describe('project-config eslint preset', () => {
     });
 });
 
-describe('project-config init', () => {
+describe('ts-project-setup init', () => {
     it('scaffolds a new React project with React Compiler enabled by default', () => {
         const dir = makeTempDir();
 
@@ -158,9 +158,11 @@ describe('project-config init', () => {
         expect(result.tsconfig).toBe('written');
         expect(result.scriptsUpdated).toBe(true);
         expect(result.needsReactCompiler).toBe(true);
-        expect(readFileSync(join(dir, 'eslint.config.mjs'), 'utf8')).toContain('react: true');
+        expect(readFileSync(join(dir, 'eslint.config.mjs'), 'utf8')).toContain(
+            "from 'ts-project-setup/eslint'",
+        );
         expect(JSON.parse(readFileSync(join(dir, 'tsconfig.json'), 'utf8')).extends).toBe(
-            'project-config/tsconfig/react.json',
+            'ts-project-setup/tsconfig/react.json',
         );
     });
 
@@ -182,42 +184,7 @@ describe('project-config init', () => {
 
         const updated = JSON.parse(readFileSync(join(dir, 'tsconfig.json'), 'utf8'));
 
-        expect(updated.extends).toBe('project-config/tsconfig/base.json');
+        expect(updated.extends).toBe('ts-project-setup/tsconfig/base.json');
         expect(updated.compilerOptions.paths).toEqual({ '@/*': ['./src/*'] });
-    });
-
-    it('scaffolds pint.json and level 9 phpstan.neon for Laravel projects', () => {
-        const dir = makeTempDir();
-
-        writeFileSync(
-            join(dir, 'composer.json'),
-            JSON.stringify({
-                require: { 'laravel/framework': '^13.0' },
-                'require-dev': { 'phpstan/phpstan-strict-rules': '^2.0' },
-            }),
-        );
-
-        const result = initProject({
-            dir,
-            reactFlag: false,
-            reactCompiler: true,
-            phpFlag: null,
-            existingFlag: false,
-            force: false,
-        });
-
-        expect(result.php.pint).toBe('written');
-        expect(result.php.phpstan).toBe('written');
-        expect(result.php.needsPhpstanStrictRules).toBe(false);
-        expect(JSON.parse(readFileSync(join(dir, 'pint.json'), 'utf8')).rules).toEqual({
-            declare_strict_types: true,
-        });
-
-        const phpstan = readFileSync(join(dir, 'phpstan.neon'), 'utf8');
-
-        expect(phpstan).toContain('vendor/larastan/larastan/extension.neon');
-        expect(phpstan).toContain('vendor/phpstan/phpstan-strict-rules/rules.neon');
-        expect(phpstan).toContain('level: 9');
-        expect(phpstan).toContain('dynamicCallOnStaticMethod: false');
     });
 });
